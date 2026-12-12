@@ -1,0 +1,15 @@
+title: AgentSec - credential-shaped MCP environment value detected
+id: 66288340-ee8d-4bb2-b882-78785bcb8dbd
+status: experimental
+description: Detects the security event for AGT-CONFIG-004 corresponding to Wazuh rule 100904.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        mcp_env_credential_shaped|re: '^true$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: high

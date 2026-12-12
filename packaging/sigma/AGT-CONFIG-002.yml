@@ -1,0 +1,15 @@
+title: AgentSec - hidden Unicode directive detected in agent configuration
+id: d74cc2a3-5b7e-4be5-9329-6cb1891c0cf2
+status: experimental
+description: Detects the security event for AGT-CONFIG-002 corresponding to Wazuh rule 100902.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        hidden_directive|re: '^true$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: high

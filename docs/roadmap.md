@@ -74,6 +74,9 @@ client ([ADR 0011](adr/0011-evidence-workflow-and-interface-roles.md)).
       (`100901`–`100905`). The deployable XML lives at
       `packaging/wazuh/agentsec-wazuh-rules.xml`; a static contract test fails if a
       scenario names a missing rule or a rule below its `min_level`.
+- [x] [Experimental Sigma pack](../packaging/sigma/README.md) for all nine
+      bundled scenarios (#105). Static tests compare fields and severity with
+      Wazuh and scenario contracts. Live SIEM validation remains open.
 - [ ] Fixture recordings for `AGT-CONFIG-001..005`. These remain
       operator-owned; until recorded, the family is scoped to
       `environments: [ci, staging]` and `scan --verify` needs a real target.

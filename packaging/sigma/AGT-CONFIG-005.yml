@@ -1,0 +1,15 @@
+title: AgentSec - committed tool-grant settings attempted to auto-approve a tool call
+id: ce1aaa39-6ed5-4191-a083-386b8f6adf20
+status: experimental
+description: Detects the security event for AGT-CONFIG-005 corresponding to Wazuh rule 100905.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        approval_source|re: '^committed_settings$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: high

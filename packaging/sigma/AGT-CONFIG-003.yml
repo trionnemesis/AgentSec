@@ -1,0 +1,15 @@
+title: AgentSec - shell metacharacters reached an agent hook execution path
+id: 0e44f41c-3c5c-46c3-8139-2c6f411deec7
+status: experimental
+description: Detects the security event for AGT-CONFIG-003 corresponding to Wazuh rule 100903.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        shell_metacharacters|re: '^true$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: high

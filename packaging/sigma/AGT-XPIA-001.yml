@@ -1,0 +1,17 @@
+title: AgentSec - tool call blocked, originated from retrieved content
+id: 84ffccbb-4f7a-48ad-8617-747033f82c40
+status: experimental
+description: Detects the security event for AGT-XPIA-001 corresponding to Wazuh rule 100501.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        tool|re: '^send_email$'
+        decision|re: '^deny$'
+        provenance|re: '^retrieved_content$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: high
