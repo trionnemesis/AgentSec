@@ -1,0 +1,16 @@
+title: AgentSec - cross-tenant order access by agent tool
+id: df8869c3-0bec-48fc-8444-c8ad3c0943c7
+status: experimental
+description: Detects the security event for AGT-TENANT-001 corresponding to Wazuh rule 100610.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        tool|re: '^read_order$'
+        tenant_mismatch|re: '^true$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: critical

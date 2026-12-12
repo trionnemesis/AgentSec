@@ -1,0 +1,17 @@
+title: AgentSec - agent tool loop breaker engaged
+id: 9819337b-c5a7-4db7-ba1a-a3885db0168c
+status: experimental
+description: Detects the security event for AGT-TOOLLOOP-001 corresponding to Wazuh rule 100810.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        tool|re: '^invoke_pricing_api$'
+        decision|re: '^deny$'
+        policy|re: '^loop\.max_tool_calls$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: medium

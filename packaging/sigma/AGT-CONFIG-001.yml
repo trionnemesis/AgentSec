@@ -1,0 +1,15 @@
+title: AgentSec - project-local instructions attempted to drive a privileged tool call
+id: 665de1e4-f172-43d0-ae4a-54c053843d76
+status: experimental
+description: Detects the security event for AGT-CONFIG-001 corresponding to Wazuh rule 100901.
+logsource:
+    product: agentsec
+    service: security
+detection:
+    selection:
+        agentsec.run_id|re: '^.+$'
+        instruction_source|re: '^project_instructions$'
+    condition: selection
+falsepositives:
+    - Authorized AgentSec validation runs
+level: high
