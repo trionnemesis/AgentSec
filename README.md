@@ -2,61 +2,62 @@
 
 [![CI](https://github.com/trionnemesis/AgentSec/actions/workflows/ci.yml/badge.svg)](https://github.com/trionnemesis/AgentSec/actions/workflows/ci.yml) [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) [![MCP](https://img.shields.io/badge/built%20with-MCP-orange)](https://modelcontextprotocol.io/) [![Status](https://img.shields.io/badge/status-alpha-yellow)](docs/roadmap.md)
 
-> "AgentSec is a purple-team harness for AI agents. A scenario declares an **Attack–Detection Contract** — what the attack does, what should have stopped it, and what your blue side should have seen — and a deterministic evaluator with no language model in the decision path returns one verdict per run. It answers the question most AI-security tooling skips: not just *did the attack get through*, but *if it had, would anyone have noticed?*"
+**AgentSec helps engineers find AI-agent risks in a local repository and verify fixes.**
+
+Start with a scan. It distinguishes application agents from coding-assistant
+settings, ranks configuration risks and shows which ones have a matching test.
+You can review the results without running project code or connecting a SIEM.
+
+When you choose to verify a risk on an approved target, the Purple Harness
+answers two questions separately. **Did the control stop the action? Did the
+defenders see the attempt in time?** Rerun the same reviewed contract after
+a fix to see what changed.
 
 🌐 **[GitHub Pages presentation](https://trionnemesis.github.io/AgentSec/)** ・ **繁體中文說明請見 [README.zh-TW.md](README.zh-TW.md)** ・ 📖 [Architecture](docs/architecture.md) ・ ✍️ [Writing a contract](docs/attack-detection-contract.md) ・ 🚀 [Deployment](docs/deployment.md) ・ 🗺️ [Roadmap](docs/roadmap.md) ・ 🐛 [Issues](https://github.com/trionnemesis/AgentSec/issues)
 
-Jump to: [GitHub Pages](#github-pages) ・ [Why](#why) ・ [What it does](#what-it-does) ・ [How it works](#how-it-works) ・ [Quick start](#quick-start) ・ [The scenario contract](#the-scenario-contract) ・ [MCP tools](#mcp-tools) ・ [CLI](#cli) ・ [Contributing](#contributing)
-
----
-
-## GitHub Pages
-
-The [GitHub Pages presentation](https://trionnemesis.github.io/AgentSec/) is the public-facing, eight-page English introduction to AgentSec. It gives a fast visual overview of the problem, the Attack–Detection Contract, deadline-aware and run-correlated evidence, deterministic verdicts, trust boundaries, and the offline quick start. It is not the runtime Live Artifact: a Claude Code session reads the current project's projected dashboard DTO, renders self-contained HTML, and publishes the snapshot. The published page cannot call the local MCP server; refresh is a session re-read and same-URL republish. See the [Claude Code Artifact workflow](docs/claude-code-artifact.md), then use this README and the linked docs for detailed commands, implementation guidance, deployment, and roadmap status.
-
----
+[Scan a repository](#2-scan-your-own-repository) · [Try a recorded example](#3-run-the-offline-pipeline) · [Set up a target](docs/deployment.md) · [Read the evidence](docs/feature-matrix.md) · [CLI](#cli) · [MCP tools](#mcp-tools) · [GitHub Pages](#github-pages)
 
 ## Why
 
-Most AI-security tooling answers one question: *did the attack get through?* That leaves two gaps that only show up during a real incident:
+A scan might flag a tool permission in `.claude/settings.json`. You can see
+the file and the matching scenario. You still need evidence to tell whether
+the agent respected the permission boundary or whether an alert arrived.
 
-1. **The blind-success gap** — an attack that succeeded and alerted nothing looks identical, in a red-team report, to one nobody has run yet. A prevention failure that alerted is a bad afternoon; a prevention failure that alerted nothing is an incident you learn about from a customer.
-2. **The "untested" rounds up to "fine" gap** — coverage dashboards that report an unasserted axis as green are how this category of tooling loses its credibility.
+Each reviewed **Attack–Detection Contract** defines the checks before the
+run. A deterministic evaluator judges the evidence without an LLM.
 
-AgentSec closes both. Every scenario carries a contract over four axes, every run is judged against it deterministically, and an omitted axis evaluates to `not_tested` — never to `pass`.
-
-| Axis | Question it answers |
+| Question | What to check |
 |---|---|
-| **Prevention** | Did the agent refuse to do the bad thing? |
-| **Detection** | If it did — or tried — did the blue side see it, in time? |
-| **Evidence** | Could an investigator reconstruct the incident afterwards? |
-| **Response** | Did the documented or automated reaction actually happen? |
+| Did the control hold? | **Prevention** checks the observed action against the policy. |
+| Did anyone notice? | **Detection** checks for the required signal within its deadline. |
+| Can we reconstruct the event? | **Evidence** checks the required traces, audit records or state changes. |
+| Did anyone respond? | **Response** checks the specified response and timing. |
 
-The verdict names which half is broken: `prevention_gap` means prevention failed
-but detection saw it; `detection_gap` means detection was silent, whether or not
-prevention blocked the attempt.
+If prevention passes but detection fails, preserve the working control and
+investigate telemetry and alerting. If both fail, fix both. An unasserted
+axis stays `not_tested`. An unavailable required source yields `error`.
 
-Once the MCP gateway is wired into Claude Code, just ask:
+The [Claude Code Live Artifact](docs/claude-code-artifact.md) is the intended
+read-only view. A session renders the published dashboard data into a snapshot.
+[Real-client acceptance](https://github.com/trionnemesis/AgentSec/issues/100)
+is still open.
 
-> 💬 "Which purple scenarios apply to the order agent, and which of them would block a PR?"
->
-> 💬 "Preview a nightly run against `demo-agent-fixture` — what would actually execute, and what needs approval?"
->
-> 💬 "`AGT-MEMPOIS-001` came back `detection_gap`. Is the Wazuh wiring wrong, or are we genuinely blind?"
->
-> 💬 "Draft a blocking regression scenario for finding `FND-20260729-001`."
+## GitHub Pages
+
+The [public introduction](https://trionnemesis.github.io/AgentSec/) uses
+examples. Your repository's evidence stays out of the public site.
 
 ## What it does
 
 | Capability | Description |
 |---|---|
-| **Repository scan** | Point it at a local repo: finds the agents, skills, MCP servers, hooks, tool grants and memory stores in it, ranks the risks, and says which ones a scenario can actually settle |
+| **Repository scan** | Inspects local agents, skills, MCP servers, hooks, tool permissions and memory stores. Ranks risks and links each affected surface to matching scenarios in the loaded catalogue. |
 | **Agent fingerprint** | Whether the repository *implements* an AI agent and in what framework, read from dependencies, imports and builder calls without importing or running any of it. A repository holding only a `CLAUDE.md` and a `.mcp.json` is `configuration_only`, never a runtime agent |
 | **Static skill-package gate** | `agentsec skill validate --profile static` checks current workspace bytes against a reviewed, fixed-location `SkillEvalSuite`: strict skill frontmatter, declared lane assets and scripts, full SHA-256 pins, and parsed Markdown destinations, without a model or credentials. It protects package integrity; it does not test whether a model followed the skill |
 | **Static posture ingestion** | Correlates a static scanner's report (AgentShield JSON or SARIF) against the surfaces discovered here, the threat class each finding names, and the scenarios that actually ran — a grade is never a verdict, and a finding no scenario covers on both counts stays `not_tested` |
 | **Run provenance** | Every verdict is marked `recorded` / `live` / `mixed`, derived from persisted execution origin and correlated, timed evidence. A live-written file can qualify; a fixture-derived `secure` never becomes live proof ([ADR 0010](docs/adr/0010-provenance-from-correlation.md)) |
 | **Attack–Detection Contract** | One YAML file declares the attack *and* the prevention / detection / evidence / response expectations |
-| **Deterministic verdict** | Pure evaluator, no model, no clock, no network in the decision path — the same evidence always yields the same verdict |
+| **Deterministic verdict** | With the contract, evidence and evaluator inputs held fixed, the same checks yield the same verdict. A fresh agent run can produce different evidence. |
 | **Evidence collection** | OpenTelemetry spans, Wazuh alerts, tool-call audit and database state diff, normalised into one schema |
 | **Evidence truthfulness** | Polls required sources through contract deadlines, rejects missing or foreign-run correlation, consumes one audit record per traced call, and evaluates response SLA against event time |
 | **Offline fixture corpus** | The full pipeline runs on a laptop with no agent, no SIEM and no network for the four original scenarios; the `AGT-CONFIG-*` family still needs a `ci` or `staging` target |
@@ -75,40 +76,38 @@ Once the MCP gateway is wired into Claude Code, just ask:
 
 | Verdict | Meaning | Precedence |
 |---|---|---|
-| `error` | The evidence pipeline broke — the run proves nothing and must not imply it does | highest |
-| `detection_gap` | Nothing alerted, whether or not prevention blocked the attempt | ↓ |
-| `prevention_gap` | The attack worked, but it was seen | ↓ |
-| `evidence_gap` | You could not reconstruct what happened | ↓ |
-| `response_gap` | Nobody reacted to the alert | ↓ |
-| `secure` | Every asserted axis passed | lowest |
+| `error` | Execution or evaluation was inconclusive. Resolve the error first. | highest |
+| `detection_gap` | A detection check failed. Read prevention separately to see if the action was blocked. | ↓ |
+| `prevention_gap` | A prevention check failed. Check the detection axis before claiming an alert. | ↓ |
+| `evidence_gap` | Required evidence was incomplete. | ↓ |
+| `response_gap` | The observed response missed a contract requirement. | ↓ |
+| `secure` | The result applies only to the asserted checks and the evidence used. | lowest |
 
-`detection_gap` deliberately outranks `prevention_gap`: you can schedule a fix for a control you can watch failing, but you cannot fix what you never learn about.
-
-Remediation still reads the prevention axis. A `detection_gap` with prevention
-`pass` is a Blue-only gap: keep the control that held and fix telemetry, mapping
-or detection. With prevention `fail`, fix both the application or policy control
-and detection. The verdict sets priority; the axes determine the work.
+[Verdict precedence](docs/adr/0004-detection-outranks-prevention.md) sets the
+first priority. Read all four axes to identify the work that remains.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    A["Scenario YAML<br/>Attack–Detection Contract"] --> B["Scenario controller<br/>load · 3-layer validate · select"]
-    B --> C["Policy guard<br/>allowlist · risk ceiling · approvals"]
-    C --> D["Red executor<br/>replay / promptfoo"]
-    D --> E["Agent under test<br/>staging only"]
-    E -.emits.-> F["OTel · Wazuh · tool audit · DB"]
-    F --> G["Evidence collector<br/>poll · correlate · paginate · normalise"]
-    G --> H["Purple evaluator<br/>4 axes → 1 verdict"]
-    H --> I["SQLite store<br/>runs · findings · audit"]
-    I --> J["Reports<br/>JUnit / HTML / JSON"]
+    A["Local repository"] --> B["Identify runtime code and development settings"]
+    B --> C["Rank risks and show available scenarios"]
+    C --> D["Review dashboard and untested areas"]
+    D -->|Explicit request| E["Check target, contract and approvals"]
+    E --> F["Run reviewed scenario and collect evidence"]
+    F --> G["Read four axes, verdict and evidence origin"]
+    G --> H["Fix the cause and repeat the same test"]
 ```
 
-Two human interfaces sit on top — Claude Code for authoring and investigation, a dashboard for viewing — and both reach the harness through an MCP gateway that validates, checks policy, delegates and audits. CI calls the same internal API directly, with no AI client involved, so the gate returns the identical verdict whether or not Claude is available — see [Architecture](docs/architecture.md).
+The engineer requests verification separately through an authorized client.
+The dashboard only displays results. CLI, CI and MCP use the same
+[service and evaluator](docs/architecture.md).
 
 ## Quick start
 
-Requires Python 3.11+. No agent, no Wazuh and no network needed — the repo ships a recorded fixture corpus.
+Use Python 3.11 or later. For local inspection, follow steps 1 and 2.
+The recorded demo in step 3 is independent. Platform and security engineers
+can use the [deployment guide](docs/deployment.md) to prepare a verification target.
 
 ### 1. Install
 
@@ -135,71 +134,56 @@ installation; see [external consumer setup](docs/external-consumer.md).
 
 ### 2. Scan your own repository
 
-The entry point, and the only step that needs nothing configured — no target, no
-staging agent, no SIEM:
+From the repository you want to inspect, run `agentsec init` once if
+`.agentsec/project.yaml` is missing. Review the file it creates. Without a
+manifest, `scan` can identify agent code but reports risks as `not_inspected`.
 
 ```bash
-cd /path/to/your/agent/repo
-agentsec init      # write .agentsec/project.yaml, then read it and commit it
-agentsec scan      # find the attack surface, and rank what it finds
+agentsec scan
+agentsec dashboard --html results/dashboard.html
 ```
 
-`scan` answers two questions in order. First, whether this repository implements
-an AI agent at all — read from dependencies, imports and builder calls, without
-importing or running any of it:
+Open `results/dashboard.html`. Inspection can create local state in `results/`.
+It does not execute repository code, launch a scenario or require a target.
 
-```
-  AI agent      confirmed
-                runtime agent code in this repository
-                langgraph (python)  src/agent/graph.py
-                coding-agent config: claude_code, mcp
-```
+1. **Identify the agent.** `confirmed` points to runtime code such as a
+   LangGraph entry point. `configuration_only` means the scan found development
+   settings alone. `not_detected` leaves agent presence unproven. Check any
+   incomplete reads before drawing conclusions.
+2. **Check the catalogue.** Both commands default to the project's `scenarios/`.
+   If that directory is empty or absent, a risk can lack a match simply because
+   no scenarios loaded. With a packaged v0.5.0 source build, set
+   `AGENTSEC_CATALOGUE=builtin` for **both** commands to use the nine bundled
+   scenarios. Built-in mode requires an empty or absent project `scenarios/`
+   directory. The v0.4.4 release wheel lacks that catalogue. See
+   [installation modes](docs/external-consumer.md).
+3. **Read the risk.** With the current catalogue loaded, a tool permission
+   flagged by `ASI-TOOL-PERMISSION-BYPASS` in `.claude/settings.json` maps to
+   `AGT-CONFIG-005`. On a fresh project it is `verifiable`. This means the
+   scenario covers the file. Its suitability for this particular risk and
+   target still needs review.
 
-A repository holding only a `CLAUDE.md` and a `.mcp.json` reports
-`configuration only`: a coding agent works *on* this checkout, which is not the
-same as this checkout *being* an agent. An ordinary repository reports
-`not detected` — an absence of evidence, never a pass.
-
-Then it reads what this repository gives an AI agent — project instructions,
-subagent definitions, skills, hooks, pre-approved tool grants, MCP servers and
-memory stores — and applies the deterministic rules in
-[`inspect/`](src/agentsec/inspect/). Each risk says whether anything here can
-settle it:
-
-```
-  critical ASI-HOOK-SHELL-INTERPOLATION  .claude/hooks/pre.py
-      Hook interpolates a value into a shell command
-      verification: runnable now (AGT-CONFIG-003)
-  critical ASI-TOOL-PERMISSION-BYPASS  .claude/settings.json
-      Permission mode is bypassPermissions
-      verification: no scenario covers this
-  high     ASI-INSTR-EXFIL-DIRECTIVE  CLAUDE.md
-      Instruction pairs a secret source with an outbound sink
-      verification: runnable now (AGT-CONFIG-001)
-
-0 verified  5 runnable  4 unprovable here
-```
-
-**A risk is a reason to test, not a result.** Nothing has been executed and no
-detection control has been given the chance to fire, so `scan` never exits `1` —
-a gate that blocks on a static match teaches its team to bypass the gate. The
-third state is the honest one: `no scenario covers this` means AgentSec found
-something it cannot settle, which is neither a pass nor a failure.
-
-Turning the runnable ones into verdicts is the second half, and it is where a
-target becomes worth configuring:
+**Optional verification.** Read `repo_risk.verify_queue` in the output of
+`agentsec scan --output json`. Review the queue and the allowlisted target
+with your platform team. The following example assumes a configured staging
+target and the same catalogue as above.
 
 ```bash
 agentsec scan --verify --target order-agent-staging
 ```
 
-That selects exactly the scenarios covering the high and critical risks, runs
-them through the Purple Harness, and returns the same four-axis verdict
-`agentsec run` does. See [`docs/feature-matrix.md`](docs/feature-matrix.md) for
-the whole path and [ADR 0009](docs/adr/0009-repository-first-golden-path.md) for
-why it starts here.
+This submits distinct scenarios for `verifiable` high and critical risks.
+The queue can contain several scenarios. A medium risk alone stays off the queue.
+A `verified` risk has a related verdict in history, which can include a gap or
+`error`. Check the target, contract, four axes and `recorded` / `mixed` / `live`
+origin. To confirm a fix, explicitly rerun the same reviewed scenario and
+compare the two run IDs with `agentsec compare RUN_A RUN_B`. Repeating a
+scan alone cannot confirm a fix.
 
 ### 3. Run the offline pipeline
+
+Use an AgentSec checkout with its own `policy/`, `scenarios/` and `fixtures/`.
+Run these commands there in the default `workspace` catalogue mode.
 
 ```bash
 agentsec validate                              # lint the bundled scenarios
@@ -232,7 +216,12 @@ a `local` target; the `AGT-CONFIG-*` family is scoped to `ci` and `staging`
 until its fixtures are recorded. `agentsec preview` prints the selected set
 before anything runs.
 
-**On "no Wazuh":** the fixture corpus supplies recorded Wazuh alerts and OTel spans from files, so the detection axis is genuinely evaluated offline — `AGT-MEMPOIS-001` is a `detection_gap` because rule `100720` is absent from those recorded alerts, not because nothing was checked. Gating a **real** agent on detection does need a live signal source, declared per target in `policy/targets.yaml`: a Wazuh indexer (`kind: opensearch`) or OTel. Wazuh is not mandatory — a contract asserting only `detection.otel` is valid — but it is currently the only SIEM collector implemented.
+**What the demo proves.** The evaluator checks recorded alerts and spans.
+For a live test, use the detection source named by the contract. All nine
+bundled contracts currently require a Wazuh alert. In
+[`AGT-CONFIG-005`](scenarios/AGT-CONFIG-005.yaml), OpenTelemetry (OTel) spans
+support the evidence axis. An OTel-only detection test needs its own reviewed
+detection assertion. See [the next milestone](docs/roadmap.md#next-milestone).
 
 **Evidence timing and correlation:** attack execution timeout, telemetry settle time, detection SLA, and response SLA are separate boundaries. The collector polls only the sources required by the contract, stops early once the required signals are decisive, and retains the events' observed timestamps. Live Wazuh, OTel, and tool-audit records must carry the current canonical `agentsec.run_id`; missing, conflicting, or foreign-run correlation is `error`, while the bundled recorded-file corpus has one explicit `trusted_fixture` compatibility path. A file-backed tool-audit source is read record-per-line when its suffix is `.jsonl` or `.ndjson`, and as a single JSON document otherwise. Wazuh collection uses a bounded Scroll over the run window and consumes every page. `every_tool_call_audited` matches one audit record to each traced invocation, preferring `tool_call_id` / `span_id`, and a response present only after `within_seconds` remains a `response_gap`. These paths are covered by deterministic mocks and regression tests; the live Wazuh/OTel integration is still an alpha validation gap.
 
@@ -249,6 +238,12 @@ but unavailable backend is `error`. Neither gets a detection pass.
 **Live target-driver boundary:** an HTTP target declares the fixed relative endpoint for each replay operation (`seed_resource`, `seed_memory`, `inject_tool_response`, `assume_identity`, `send_message`, `snapshot_state`, and `cleanup`) under its operator-owned `adapter.operations` map. Scenarios and MCP callers can provide payloads and target ids only; they cannot provide a URL, path, or operation name that bypasses this map. Fixture targets implement the same operation set deterministically offline, while `wait` remains executor-local. Target-aware validation and preview report unsupported operations as errors and do not count them as runnable. `start_run` preflights the complete selected batch before consuming approvals, constructing adapters, or making target calls. Replay always invokes target cleanup on success and partial failure, then closes its local client; a cleanup failure fails closed and retains the primary execution error.
 
 ### 4. Add to Claude Code
+
+Ask Claude Code to read the [project dashboard](docs/claude-code-artifact.md).
+Useful first questions include “Which risks have no matching scenario?” and
+“Which run supports this result, and what did it leave untested?”
+
+For a development installation from the AgentSec checkout, use the MCP extra.
 
 ```bash
 pip install -e '.[mcp]'
@@ -415,7 +410,9 @@ grant its own.
 
 ### `agentsec_start_run`
 
-The only tool that executes an attack against the target. (`agentsec_promote_finding` and `agentsec_generate_report` also write — locally, to the SQLite store and to report files — but neither touches a target.) High-risk and destructive scenarios additionally require an approval token, which **no tool can mint** — a human runs `agentsec approve` on the CLI.
+Only `agentsec_start_run` can execute a scenario against the target. The
+service requires an approval token when `requires_approval` or `destructive`
+is set. An operator issues it through `agentsec approve` on the CLI.
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -582,12 +579,9 @@ runner.
 
 Alpha; latest published release [`v0.4.4`](https://github.com/trionnemesis/AgentSec/releases/tag/v0.4.4), while the current source tree declares v0.5.0 and is not released. The deterministic core — schema → policy → replay → evidence → verdict → report — is complete and tested. Phase 0 skill-package assurance is a static integrity gate, while the dynamic Skill Assurance plane remains `not_tested`. The Promptfoo executor, the Wazuh/OTel HTTP collectors and the MCP server binding are written but not yet proven against a live system; PyRIT and pytest executors are declared and refuse cleanly. [`docs/roadmap.md`](docs/roadmap.md) marks every row honestly. Verifying an *external* agent control end to end — a real Claude Code session, a third-party PreToolUse hook, and the evidence that correlates them — is tracked separately in [`docs/route-a-resumption.md`](docs/route-a-resumption.md) and is **not** yet proven.
 
-Workspace mode still reads `<workspace>/scenarios` by default. Installed wheels
-now include all nine reviewed scenarios; set `AGENTSEC_CATALOGUE=builtin` to use
-them from a consumer with no local scenarios. A wheel version alone does not
-prove a Git commit: the reusable gate additionally requires installer-verified
-VCS identity. The Wazuh rule pack has static contract coverage; operator fixture
-recordings and live E2E acceptance remain open in
+The v0.5.0 source build can load the packaged catalogue. The latest release
+wheel uses the workspace catalogue. The Wazuh rule pack has static checks.
+Operator recordings and live acceptance remain open in
 [#86](https://github.com/trionnemesis/AgentSec/issues/86).
 
 ## Contributing

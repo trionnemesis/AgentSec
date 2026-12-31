@@ -17,39 +17,38 @@ This document fixes the order. It does not remove anything that works.
 ## The golden path
 
 ```
-agentsec init                                      select the repository
+agentsec init                                      write a manifest once, if missing
 agentsec scan                                      find the attack surface and rank it
 agentsec dashboard --html results/dashboard.html  inspect risks without starting a run
-agentsec scan --verify -t <id>                     explicitly verify the runnable high-risk subset
+agentsec scan --verify -t <id>                     optionally submit the high/critical queue
 agentsec dashboard --html results/dashboard.html  read the run, axes and provenance, then remediate
 ```
 
-Stated once, in one sentence:
+The dashboard is useful before the first run. The engineer can review the
+inventory, locate a risk, see what the current catalogue covers and decide
+whether to request verification. The Purple Harness then evaluates the
+evidence against a reviewed contract.
 
-> An engineer opens a local repository. AgentSec finds the AI-agent attack
-> surface in it — agents, skills, MCP servers, hooks, tool grants, memory — and
-> ranks what it finds. The subset that a scenario can actually settle goes to
-> the Purple Harness, which returns a deterministic verdict on whether the
-> attack works and whether anyone would have seen it.
+**Read the queue before requesting a run.** `agentsec scan --output json`
+lists `repo_risk.verify_queue`. The queue contains unique scenario IDs for
+`verifiable` high and critical risks. A surface match alone does not establish
+that a scenario tests this exact issue. A verdict from a previous run may
+remove a scenario from the queue even when a fix still needs a retest. Compare
+the target, relevant source and contract before reusing any result. For a
+retest, explicitly select the original reviewed scenario.
 
 Everything below is classified by its relationship to that path.
 
-### Why repository-first rather than CI-first
+### Why inspection comes first
 
-#32 proposed converging on the PR/CI gate (`agentsec check`). This document
-converges one step earlier, on the repository scan, for a reason the gate
-proposal exposes rather than contradicts:
+The [product clarification in #32](https://github.com/trionnemesis/AgentSec/issues/32#issuecomment-5199028411)
+gives application engineers a useful first step while the platform team prepares
+an approved target and telemetry for dynamic verification.
 
-**The CI gate and dynamic verification cannot be the entry point, because reaching them requires a
-configured target.** A target means an allowlist entry, a staging agent, and
-usually a Wazuh or OTel backend — work owned by a security or platform team that
-most engineers evaluating AgentSec do not have. An entry point that first
-requires someone else's sprint is not an entry point.
-
-`agentsec scan` requires none of that. It runs against a repository and nothing
-else, and it produces the one thing that makes the gate worth configuring: a
-specific, named list of what in *this* repository is worth testing. The CI gate
-is still the destination. It is now the second step rather than the first.
+`agentsec scan` can classify a checkout before initialization. For ranked
+risks, review the project manifest. For scenario matches, check which
+catalogue is loaded. CI can reuse the reviewed tests once a team has a target
+and evidence sources in place.
 
 ### Read one risk all the way through
 
@@ -163,7 +162,7 @@ Do not put these on the golden path, and do not describe them as ready.
 | Promptfoo executor | A real agent to validate against |
 | Wazuh OpenSearch collector | Any live run |
 | OTel HTTP collector | Any live run |
-| HTTP target adapter | Per-target shims; it assumes `{"reply": ...}` |
+| HTTP target adapter | A [loopback test](../tests/test_loopback_transport.py) covers local HTTP transport. Real-agent acceptance remains open. |
 | Remote read-only gateway | Authentication — OAuth/OIDC, RBAC, TLS termination |
 
 ---

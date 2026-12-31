@@ -1,10 +1,16 @@
 # Architecture
 
-## The one-sentence version
+## From inspection to verification
 
-Two human interfaces talk to a thin control plane, which delegates to an internal
-API that CI can also call directly, behind which sits the part that is actually
-the product: a deterministic engine that judges evidence against a contract.
+AgentSec starts with local inspection, then uses the same service for CLI, CI
+and MCP to evaluate explicitly requested tests against reviewed contracts.
+
+Inspection ranks repository risks and links them to available scenarios.
+Engineers can review this information in a read-only dashboard before any
+test runs. When an authorized client requests a run,
+the Purple Harness evaluates prevention, detection, evidence and response.
+Only a comparable retest can show whether a fix held. See the
+[evidence workflow](adr/0011-evidence-workflow-and-interface-roles.md).
 
 ```mermaid
 flowchart TD

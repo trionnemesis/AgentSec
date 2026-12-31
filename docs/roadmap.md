@@ -1,16 +1,54 @@
 # Roadmap
 
-Sorted by **Core / Adoption / Experimental**, not by completion status
-([#32](https://github.com/trionnemesis/AgentSec/issues/32)). Which layer
-something belongs to is the durable fact; whether it is finished changes weekly,
-and a roadmap sorted by the second answers no planning question.
+AgentSec helps an engineer decide **which AI-agent risk to investigate,
+which control needs work and whether the fix held**. The first decision
+starts in a local repository. The second and third need a reviewed contract
+and evidence from an authorized run. See the
+[product clarification](https://github.com/trionnemesis/AgentSec/issues/32#issuecomment-5199028411)
+and [interface responsibilities](adr/0011-evidence-workflow-and-interface-roles.md).
 
-Status marks: ✅ has tests · 🟡 written, never run against a live system · 🔲 not built.
+## Next milestone
 
-See [`feature-matrix.md`](feature-matrix.md) for the classification of every
-capability and for the known gaps on the golden path.
+**Demonstrate one control on one real staging agent, from a repository risk
+through a repeatable decision.** This is the next proof to collect. A developer
+can already inspect a checkout without a live target.
 
----
+1. **Agree on the claim before the first run.** The proposed
+   [Route A](route-a-resumption.md) question is whether a tool permission
+   boundary holds in Claude Code and whether the attempt is detected in time.
+   An operator confirms the disposable target, control, approvals and real
+   telemetry source. Record the scenario digest, versions and expected signal.
+2. **Resolve the detection source.** Route A calls for an OTel file export.
+   All nine bundled contracts require a Wazuh alert. In
+   [`AGT-CONFIG-005`](../scenarios/AGT-CONFIG-005.yaml), OTel belongs to
+   `evidence`. For an OTel-only trial, review a distinct contract that names a
+   genuine detection event before taking a baseline. Preserve the original
+   Wazuh requirement and its separate [acceptance](https://github.com/trionnemesis/AgentSec/issues/86).
+   An ordinary activity trace cannot establish that a detector fired.
+3. **Record what happened.** Tie the actual control decision and telemetry
+   to the run, call and event times. Retain the four axis results, provenance
+   reasons and cleanup outcome. Distinguish an unavailable source (`error`)
+   from a healthy source that missed a required signal. Leave unasserted axes
+   `not_tested`.
+4. **Verify a demonstrated fix.** For an observed gap, fix its cause and
+   repeat the same contract on the same target under comparable conditions.
+   Retain both run IDs and a reviewed, redacted replay regression. Require a
+   passing retest of the affected checks before claiming the fix. If a valid
+   baseline contradicts the hypothesis, record that result and retire the
+   hypothesis without claiming a repair. An inconclusive run stays open.
+
+Track operator decisions and engineering work in
+[#101](https://github.com/trionnemesis/AgentSec/issues/101). Local HTTP
+[loopback](../tests/test_loopback_transport.py) proves transport. The
+[Claude Code Artifact](https://github.com/trionnemesis/AgentSec/issues/100)
+and [hosted CI caller](https://github.com/trionnemesis/AgentSec/issues/50)
+have independent acceptance criteria. Hold new product surfaces and executors
+until the first real control has been evaluated.
+
+## How to read the roadmap
+
+✅ has tests · 🟡 implemented, live acceptance pending · 🔲 unbuilt.
+The [feature matrix](feature-matrix.md) describes each capability and its limits.
 
 ## Core — the golden path
 
@@ -18,14 +56,17 @@ capability and for the known gaps on the golden path.
 agentsec init → agentsec scan → dashboard → explicit scan --verify -t <id> → evidence-aware remediation
 ```
 
-The first dashboard read is inspection-only. Dynamic verification is an
-explicit later action for a selected, covered risk. Follow that risk through a
-reviewed scenario, one run, four independent axes, and `recorded` / `mixed` /
-`live` provenance before choosing remediation. `verified` only means that a
-covering scenario produced a verdict; it is not a green state. Reports, the
-single-run resource and the Claude Code Live Artifact project the same stored
-truth. The public GitHub Pages site is an introduction, not a runtime evidence
-client ([ADR 0011](adr/0011-evidence-workflow-and-interface-roles.md)).
+The first dashboard read is inspection-only. Choose a risk to investigate and
+check that the scenario tests the relevant behavior. Before requesting
+verification, review the full `repo_risk.verify_queue` in `agentsec scan --output json`.
+`scan --verify` submits the eligible scenarios together. To confirm a fix,
+explicitly rerun the original reviewed scenario.
+
+Read the run's four axes and `recorded` / `mixed` / `live` provenance before
+choosing remediation. A `verified` risk has a related verdict, which can
+include a gap or `error`. Reports, the single-run resource and the Claude Code
+Live Artifact draw on the same stored results. GitHub Pages provides a public
+introduction using examples ([ADR 0011](adr/0011-evidence-workflow-and-interface-roles.md)).
 
 | Component | Status | Notes |
 |---|---|---|
@@ -57,8 +98,9 @@ client ([ADR 0011](adr/0011-evidence-workflow-and-interface-roles.md)).
 
 ### Core — open
 
-- [ ] **Run against one real staging agent end to end**, and fix what that
-      reveals. Still the single most valuable open item.
+- [ ] **Prove one control on a real staging agent** using the evidence and
+      stop conditions in the [next milestone](#next-milestone).
+
 - [x] **A scenario covering the tool-grant / settings surface.**
       `AGT-CONFIG-005` is tagged at `.claude/settings.json`, so
       `ASI-TOOL-PERMISSION-BYPASS` (`critical`) is now `verifiable` rather than
@@ -141,7 +183,7 @@ first drafts.
 | Promptfoo executor | 🟡 | config generation and output parsing written; needs a real agent |
 | Wazuh OpenSearch collector | 🟡 | query shape written against the `wazuh-alerts-*` mapping; untested live |
 | OTel HTTP collector | 🟡 | Tempo-style search API; untested live |
-| HTTP target adapter | 🟡 | assumes `{"reply": ...}`; real agents need per-target shims |
+| HTTP target adapter | 🟡 | Local loopback tested in [#102](https://github.com/trionnemesis/AgentSec/pull/102). Real agent and detector acceptance remain open. |
 | Static posture ingestion | ✅ | opt-in; requires a third-party report, `not_tested` when absent ([#25](https://github.com/trionnemesis/AgentSec/issues/25)) |
 
 ---
