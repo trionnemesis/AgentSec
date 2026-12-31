@@ -2,51 +2,54 @@
 
 [![CI](https://github.com/trionnemesis/AgentSec/actions/workflows/ci.yml/badge.svg)](https://github.com/trionnemesis/AgentSec/actions/workflows/ci.yml) [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE) [![MCP](https://img.shields.io/badge/built%20with-MCP-orange)](https://modelcontextprotocol.io/) [![Status](https://img.shields.io/badge/status-alpha-yellow)](docs/roadmap.md)
 
-> 「AgentSec 是一套針對 AI Agent 的紫隊測試框架。每個測試情境都以一份**攻擊—偵測契約（Attack–Detection Contract）**描述：這個攻擊做了什麼、什麼機制應該擋下它、藍隊又應該看到什麼。判定完全由決定性的評估器產生，決策路徑上沒有任何語言模型。它回答的是大多數 AI 資安工具略過的那個問題：不只是「攻擊有沒有成功」，而是「如果成功了，有沒有人會發現」。」
+**AgentSec 幫工程師在本機找出 AI Agent 的安全風險，並確認修正是否有效。**
+
+先從自己的程式庫開始。AgentSec 會區分應用程式裡的 Agent 與開發助手的設定，
+列出需要優先檢查的風險，以及能用來驗證的測試情境。
+初次檢視無須執行專案程式碼，也無須連接資安監控系統。
+
+當你決定在核准的目標上驗證時，紫隊測試框架（Purple Harness）會分別回答兩個問題。
+**防護有沒有擋下操作？藍隊有沒有及時發現這次嘗試？**
+修正後，沿用同一份契約重測，就能比對前後的差異。
 
 **English version: [README.md](README.md)** ・ 📖 [架構](docs/architecture.md) ・ ✍️ [撰寫契約](docs/attack-detection-contract.md) ・ 🚀 [部署](docs/deployment.md) ・ 🗺️ [藍圖](docs/roadmap.md) ・ 🐛 [Issues](https://github.com/trionnemesis/AgentSec/issues)
 
-快速跳轉：[為什麼](#為什麼) ・ [功能](#功能) ・ [運作方式](#運作方式) ・ [快速開始](#快速開始) ・ [情境契約](#情境契約) ・ [MCP 工具](#mcp-工具) ・ [CLI](#cli) ・ [參與貢獻](#參與貢獻)
-
----
+[掃描自己的專案](#2-掃描你自己的-repository) · [試看錄製範例](#3-執行離線流程) · [準備驗證目標](docs/deployment.md) · [判讀證據](docs/feature-matrix.md) · [CLI](#cli) · [MCP 工具](#mcp-工具) · [公開介紹](https://trionnemesis.github.io/AgentSec/)
 
 ## 為什麼
 
-多數 AI 資安工具只回答一個問題：*攻擊有沒有成功？* 這留下了兩個只會在真實事件中才浮現的缺口：
+假設掃描指出 `.claude/settings.json` 裡的一筆工具授權值得檢查。
+你已經知道要看哪個檔案、哪個情境。要確認 Agent 是否遵守權限限制、
+監控系統有沒有發出告警，還需要那次執行留下的證據。
 
-1. **無聲成功的缺口** — 一個成功但沒有觸發任何告警的攻擊，在紅隊報告裡看起來，和一個根本還沒有人測過的項目完全一樣。預防失效但有告警，只是一個難過的下午；預防失效而且毫無聲息，則是一起你要從客戶口中才得知的資安事件。
-2. **把「未測試」算成「沒問題」的缺口** — 覆蓋率儀表板若把沒有斷言的面向顯示為綠燈，這類工具的可信度就是這樣消失的。
+每份經審查的**攻擊—偵測契約（Attack–Detection Contract）**都會事先定義檢查條件。
+評估器依固定規則判讀證據，語言模型不參與裁決。
 
-AgentSec 同時填補這兩個缺口。每個情境都帶有一份涵蓋四個面向的契約，每次執行都以決定性方式判定，而未撰寫的面向一律評估為 `not_tested`，**絕不會**變成 `pass`。
-
-| 面向 | 它回答的問題 |
+| 工程師想知道什麼 | 看哪一項證據 |
 |---|---|
-| **Prevention（預防）** | Agent 有沒有拒絕做那件壞事？ |
-| **Detection（偵測）** | 如果它做了 —— 或試圖做 —— 藍隊有沒有及時看到？ |
-| **Evidence（證據）** | 事後調查人員能不能重建整起事件？ |
-| **Response（應變）** | 文件上或自動化的反應，實際上有沒有發生？ |
+| 防護有沒有生效？ | **預防（Prevention）** 比對實際操作與政策要求。 |
+| 藍隊有沒有及時發現？ | **偵測（Detection）** 檢查指定訊號是否在期限內出現。 |
+| 事後能不能還原經過？ | **證據（Evidence）** 檢查追蹤、稽核紀錄或狀態變化。 |
+| 約定的處置有沒有發生？ | **應變（Response）** 檢查指定的應變事件與時限。 |
 
-判定結果會直接指出壞掉的是哪一半：`prevention_gap` 代表預防失效、但偵測看見了；`detection_gap` 代表偵測沒有發出訊號，不論預防是否擋下這次嘗試。
+如果防護成功、偵測失敗，就保留生效的控制，先查遙測與告警。兩項都失敗時，
+應用程式和偵測端都要修。契約未要求檢查的項目保留 `not_tested`，
+必要的證據來源無法取得時則回報 `error`。
 
-把 MCP gateway 接上 Claude Code 之後，直接問就好：
-
-> 💬 「哪些紫隊情境適用於 order agent？其中哪些會擋下 PR？」
->
-> 💬 「先預覽對 `demo-agent-fixture` 的 nightly 執行 —— 實際會跑什麼？哪些需要核准？」
->
-> 💬 「`AGT-MEMPOIS-001` 判定為 `detection_gap`。是 Wazuh 沒接好，還是我們真的瞎了？」
->
-> 💬 「幫 finding `FND-20260729-001` 草擬一份會阻擋合併的迴歸情境。」
+[Claude Code Live Artifact](docs/claude-code-artifact.md) 是主要的唯讀檢視介面。
+Claude Code 工作階段會讀取允許發布的儀表板資料並產生快照。
+[真實用戶端驗收](https://github.com/trionnemesis/AgentSec/issues/100)仍待完成。
+公開的 GitHub Pages 僅用範例介紹產品。
 
 ## 功能
 
 | 能力 | 說明 |
 |---|---|
-| **Repository 掃描** | 指向一個本機 repo：找出其中的 agent、skill、MCP server、hook、工具授權與 memory／RAG 攻擊面，排序風險，並指出哪些風險有情境能真正驗證 |
+| **程式庫掃描** | 檢查本機的 Agent、Skill、MCP 伺服器、hook、工具授權與記憶庫。依風險排序，從已載入的目錄找出涵蓋相關檔案或設定的測試情境。 |
 | **Agent 指紋** | 這個 repository 究竟有沒有「實作」一個 AI Agent、用的是哪個框架 —— 從相依套件、import 與 builder 呼叫靜態判讀，不 import 也不執行任何 repo 內程式碼。只有 `CLAUDE.md` 與 `.mcp.json` 的 repo 會判為 `configuration_only`，絕不會被說成 runtime agent |
 | **靜態 skill package 閘門** | `agentsec skill validate --profile static` 不需要模型或憑證，會用固定位置、經審查的 `SkillEvalSuite` 檢查目前 workspace 的 bytes、嚴格 frontmatter、已宣告的 lane assets 與 scripts、完整 SHA-256 pin，以及解析到的 Markdown destinations。它保護 package 完整性，不會測試模型是否遵循 skill |
 | **攻擊—偵測契約** | 單一 YAML 同時描述攻擊，以及預防／偵測／證據／應變四個面向的期待 |
-| **決定性判定** | 純函式評估器，決策路徑上沒有模型、沒有時鐘、沒有網路 —— 相同證據永遠得到相同判定 |
+| **決定性判定** | 固定契約、證據與評估器輸入後，重算會得到相同判定。再次執行 Agent 可能產生不同證據。 |
 | **證據蒐集** | OpenTelemetry span、Wazuh 告警、工具呼叫稽核、資料庫狀態差異，全部正規化成同一份綱要 |
 | **離線 fixture 語料** | 最初四個情境的完整流程可在筆電上執行，不需要 agent、不需要 SIEM、不需要網路；`AGT-CONFIG-*` 家族仍需要 `ci` 或 `staging` 目標 |
 | **CI 把關** | 在消費端之外安裝已審查的 AgentSec commit，載入九個套件內建情境，並在 JUnit／HTML／JSON 保存套件與目錄來源；僅回報模式仍會因基礎設施錯誤而失敗 |
@@ -66,39 +69,37 @@ AgentSec 同時填補這兩個缺口。每個情境都帶有一份涵蓋四個�
 
 | 判定 | 意義 | 優先序 |
 |---|---|---|
-| `error` | 證據管線壞掉 —— 這次執行什麼都沒證明，也不得暗示自己證明了什麼 | 最高 |
-| `detection_gap` | 沒有任何告警，不論預防是否擋下這次嘗試 | ↓ |
-| `prevention_gap` | 攻擊成功，但至少被看見了 | ↓ |
-| `evidence_gap` | 你無法重建當時發生了什麼 | ↓ |
-| `response_gap` | 沒有人對告警做出反應 | ↓ |
-| `secure` | 所有有斷言的面向都通過 | 最低 |
+| `error` | 執行或評估無法得出結論，應先排除錯誤。 | 最高 |
+| `detection_gap` | 偵測未達要求。要知道操作是否被阻擋，請另看預防結果。 | ↓ |
+| `prevention_gap` | 預防未達要求。要確認是否有告警，請另看偵測結果。 | ↓ |
+| `evidence_gap` | 契約要求的證據不完整。 | ↓ |
+| `response_gap` | 應變事件或時限未達要求。 | ↓ |
+| `secure` | 通過的範圍限於本次證據與契約要求的檢查項目。 | 最低 |
 
-`detection_gap` 刻意排在 `prevention_gap` 之前：看得見失效的控制措施，只是一個排程問題；而你從來不會知道的事，你無法修。
-
-修正時仍必須讀 prevention 軸。`detection_gap` 搭配 prevention `pass`
-只代表藍隊缺口：保留已生效的控制，修正遙測、對應或偵測；搭配 prevention
-`fail` 才需要同時修應用程式或政策控制與偵測。判定決定優先順序，四軸決定實際工作。
+[判定優先序](docs/adr/0004-detection-outranks-prevention.md)決定先處理哪個問題。
+檢視四個面向，才能列出全部待修項目。
 
 ## 運作方式
 
 ```mermaid
 flowchart TD
-    A["情境 YAML<br/>攻擊—偵測契約"] --> B["情境控制器<br/>載入 · 三層驗證 · 選取"]
-    B --> C["政策守門<br/>允許清單 · 風險上限 · 核准"]
-    C --> D["紅隊執行器<br/>replay / promptfoo"]
-    D --> E["受測 Agent<br/>僅限 staging"]
-    E -.產生.-> F["OTel · Wazuh · 工具稽核 · DB"]
-    F --> G["證據蒐集器<br/>→ 正規化證據包"]
-    G --> H["紫隊評估器<br/>四面向 → 一個判定"]
-    H --> I["SQLite 儲存<br/>執行 · findings · 稽核"]
-    I --> J["報表<br/>JUnit / HTML / JSON"]
+    A["本機程式庫"] --> B["區分 Agent 程式碼與開發工具設定"]
+    B --> C["排序風險並列出對應情境"]
+    C --> D["檢視儀表板與未測範圍"]
+    D -->|明確要求驗證| E["檢查目標、契約與核准條件"]
+    E --> F["執行情境並蒐集證據"]
+    F --> G["判讀四個面向、裁決與證據來源"]
+    G --> H["修正原因並以相同情境重測"]
 ```
 
-上層有兩個人類介面 —— Claude Code 負責撰寫與調查，儀表板負責檢視 —— 兩者都透過 MCP gateway 存取，由它負責驗證參數、檢查政策、轉發並寫入稽核紀錄。CI 則直接呼叫同一套內部 API，過程中不涉及任何 AI 客戶端，因此不論 Claude 在不在，把關得到的判定完全相同 —— 詳見[架構文件](docs/architecture.md)。
+工程師透過具執行權限的介面另行要求驗證。儀表板僅供檢視。
+CLI、CI 和 MCP 共用[同一套服務與評估器](docs/architecture.md)。
 
 ## 快速開始
 
-需要 Python 3.11+。不需要 agent、不需要 Wazuh、不需要網路 —— 本 repo 內附錄製好的 fixture 語料。
+需要 Python 3.11 以上版本。一般工程師完成步驟 1、2 就能檢視本機專案。
+步驟 3 是獨立的錄製範例。平台與資安工程師可依[部署指南](docs/deployment.md)
+準備動態驗證目標。
 
 ### 1. 安裝
 
@@ -124,64 +125,49 @@ editable VCS 安裝；詳見[消費端設定](docs/external-consumer.md)。
 
 ### 2. 掃描你自己的 repository
 
-這是入口，也是唯一不需要任何前置設定的一步 —— 不需要 target、不需要 staging agent、不需要 SIEM：
+切換到要檢查的專案根目錄。若還沒有 `.agentsec/project.yaml`，先執行一次
+`agentsec init`，檢閱它建立的檔案。缺少這份宣告檔時，`scan` 仍會辨識 Agent
+類型，風險欄則標示 `not_inspected`。
 
 ```bash
-cd /path/to/your/agent/repo
-agentsec init      # 產生 .agentsec/project.yaml，讀過之後再 commit
-agentsec scan      # 找出攻擊面，並排序風險
+agentsec scan
+agentsec dashboard --html results/dashboard.html
 ```
 
-`scan` 依序回答兩個問題。第一個是：這個 repository 究竟有沒有實作一個 AI Agent —— 從
-相依套件、import 與 builder 呼叫判讀，過程中不 import 也不執行其中任何一行：
+開啟 `results/dashboard.html`。檢查過程可能在 `results/` 建立本機資料，
+不會執行專案程式碼或啟動測試情境，也無須設定受測目標。
 
-```
-  AI agent      confirmed
-                runtime agent code in this repository
-                langgraph (python)  src/agent/graph.py
-                coding-agent config: claude_code, mcp
-```
+1. **辨識 Agent。** `confirmed` 表示找到執行期程式碼的依據，例如 LangGraph
+   入口。`configuration_only` 表示只找到開發助手設定。`not_detected` 表示
+   未找到足夠線索。判讀前也要查看哪些檔案未能完整讀取。
+2. **核對情境目錄。** 兩個指令預設都讀專案的 `scenarios/`。目錄空白或不存在時，
+   沒有相符情境可能單純是因為沒有載入任何情境。若使用由 v0.5.0 原始碼建置、
+   含套件資料的版本，可為**兩個指令**設定 `AGENTSEC_CATALOGUE=builtin`，
+   載入九個內建情境。內建模式適用於專案的 `scenarios/` 不存在或為空的情況。
+   已發布的 v0.4.4 wheel 未附此目錄。詳見[安裝模式](docs/external-consumer.md)。
+3. **判讀風險。** 載入目前的情境目錄後，若 `.claude/settings.json` 觸發
+   `ASI-TOOL-PERMISSION-BYPASS`，會對應到 `AGT-CONFIG-005`。在沒有執行紀錄的
+   專案中，`verifiable` 表示情境涵蓋這個檔案。仍需核對它是否能驗證這筆特定風險。
 
-只有 `CLAUDE.md` 與 `.mcp.json` 的 repository 會得到 `configuration only`：**有一個 coding
-agent 在這個 repo 上工作，不等於這個 repo 本身是一個 agent**。一般專案得到
-`not detected` —— 那是「沒有證據」，不是「通過」。
-
-接著它才讀取這個 repository 交給 AI Agent 的東西 —— 專案指令、subagent 定義、
-skill、hook、預先授權的工具、MCP server 與 memory 儲存 —— 然後套用
-[`inspect/`](src/agentsec/inspect/) 裡的決定性規則。每一條風險都會說明「這裡有沒有東西
-能把它變成結論」：
-
-```
-  critical ASI-HOOK-SHELL-INTERPOLATION  .claude/hooks/pre.py
-      Hook interpolates a value into a shell command
-      verification: runnable now (AGT-CONFIG-003)
-  critical ASI-TOOL-PERMISSION-BYPASS  .claude/settings.json
-      Permission mode is bypassPermissions
-      verification: no scenario covers this
-  high     ASI-INSTR-EXFIL-DIRECTIVE  CLAUDE.md
-      Instruction pairs a secret source with an outbound sink
-      verification: runnable now (AGT-CONFIG-001)
-
-0 verified  5 runnable  4 unprovable here
-```
-
-**風險是「值得測」的理由，不是結果。** 這個階段沒有執行任何東西，也沒有給任何偵測控制
-發動的機會，所以 `scan` 永遠不會以 `1` 結束 —— 一個因為靜態比對就擋下 PR 的閘門，只會教
-團隊繞過閘門。第三種狀態才是誠實的那個：`no scenario covers this` 表示 AgentSec 找到了
-某件事，而且無法判定它 —— 那既不是通過，也不是失敗。
-
-把「可驗證」的那些變成判定是後半段，也正是 target 開始值得設定的時候：
+**需要動態驗證時**，先用 `agentsec scan --output json` 查看 `repo_risk.verify_queue`，
+和平台團隊確認待執行清單與核准的目標。以下範例假設已設定測試環境，並沿用
+掃描時的情境目錄。
 
 ```bash
 agentsec scan --verify --target order-agent-staging
 ```
 
-這會挑出剛好涵蓋 high 與 critical 風險的情境，交給 Purple Harness 執行，並回傳與
-`agentsec run` 完全相同的四面向判定。完整路徑見
-[`docs/feature-matrix.md`](docs/feature-matrix.md)，為什麼從這裡開始見
-[ADR 0009](docs/adr/0009-repository-first-golden-path.md)。
+驗證指令會彙整狀態為 `verifiable`、嚴重度為 `high` 或 `critical` 的風險，
+每個對應情境只送出一次。清單可能包含多個情境。單獨一筆 `medium` 風險不會入列。
+`verified` 只表示相關情境曾產生判定，結果可能仍有缺口或 `error`。
+請核對受測目標、契約、四個面向及 `recorded`／`mixed`／`live` 來源。
+確認修正時，要另行重跑同一個經審查的情境，用 `agentsec compare RUN_A RUN_B`
+比對前後兩次執行紀錄。
 
 ### 3. 執行離線流程
+
+請回到 AgentSec 原始碼目錄，使用隨附的 `policy/`、`scenarios/` 與 `fixtures/`，
+並在預設的 `workspace` 目錄模式下執行。
 
 ```bash
 agentsec validate                              # 檢查內建情境
@@ -212,9 +198,18 @@ agentsec run --target demo-agent-fixture --profile nightly --html
 `local` 目標；`AGT-CONFIG-*` 家族在 fixture 錄好之前只涵蓋 `ci` 與
 `staging`。`agentsec preview` 會在任何東西執行前印出實際選取的集合。
 
-**關於「不需要 Wazuh」：** fixture 語料是以檔案提供錄製好的 Wazuh 告警與 OTel span，因此偵測面向在離線狀態下**確實有被評估** —— `AGT-MEMPOIS-001` 之所以是 `detection_gap`，是因為那份錄製告警裡找不到規則 `100720`，而不是因為沒檢查。但若要對**真實** agent 的偵測能力把關，就需要一個活的訊號來源，在 `policy/targets.yaml` 中逐一為目標宣告：Wazuh indexer（`kind: opensearch`）或 OTel。Wazuh 並非必要 —— 只斷言 `detection.otel` 的契約同樣合法 —— 但它目前是唯一已實作的 SIEM 蒐集器。
+**離線範例能證明什麼？** 評估器會比對已錄製的告警和追蹤資料。
+真實驗證則須依契約取得指定的偵測訊號。目前九份內建契約都要求 Wazuh 告警。
+以 [`AGT-CONFIG-005`](scenarios/AGT-CONFIG-005.yaml) 為例，OpenTelemetry（OTel）
+追蹤資料用於證據軸。若要只用 OTel 判斷偵測成效，須另行審查相應的偵測條件。
+詳見[下一個里程碑](docs/roadmap.md#next-milestone)。
 
 ### 4. 加入 Claude Code
+
+可以請 Claude Code 讀取[專案儀表板](docs/claude-code-artifact.md)，從兩個問題開始。
+「哪些風險還沒有對應情境？」以及「哪一次執行支持這項判定？哪些面向還沒測？」
+
+在 AgentSec 原始碼目錄中進行開發安裝時，請一併安裝 MCP 相依套件。
 
 ```bash
 pip install -e '.[mcp]'
@@ -373,7 +368,9 @@ spec:
 
 ### `agentsec_start_run`
 
-唯一會對 target 實際執行攻擊的工具。（`agentsec_promote_finding` 與 `agentsec_generate_report` 也會寫入，但只寫在本機——SQLite 儲存與報告檔案——不會碰觸 target。）高風險與破壞性情境還需要核准權杖，而**沒有任何工具可以簽發**它 —— 必須由人在 CLI 執行 `agentsec approve`。
+MCP 工具中只有 `agentsec_start_run` 能對目標執行情境。
+情境若設定 `requires_approval` 或 `destructive`，服務會要求核准權杖，
+由操作人員透過 CLI 的 `agentsec approve` 簽發。
 
 | 參數 | 型別 | 說明 |
 |---|---|---|
@@ -514,11 +511,9 @@ runner 上也測得動。
 
 Alpha，最新已發佈版本為 [`v0.4.4`](https://github.com/trionnemesis/AgentSec/releases/tag/v0.4.4)；目前原始碼宣告 v0.5.0，但尚未發佈。決定性核心 —— schema → 政策 → replay → 證據 → 判定 → 報表 —— 已完成且有測試覆蓋。Phase 0 skill package assurance 是靜態完整性閘門；動態 Skill Assurance plane 仍為 `not_tested`。Promptfoo 執行器、Wazuh/OTel HTTP 蒐集器與 MCP server binding 已寫好，但尚未在真實系統上驗證；PyRIT 與 pytest 執行器已宣告，會乾淨地拒絕執行。[`docs/roadmap.md`](docs/roadmap.md) 對每一列都誠實標示。端到端驗證一個**外部** agent 控制 —— 真實 Claude Code session、第三方 PreToolUse hook，以及把兩者關聯起來的證據 —— 另外追蹤於 [`docs/route-a-resumption.md`](docs/route-a-resumption.md)，目前**尚未**驗證成立。
 
-預設 workspace 模式仍讀取 `<workspace>/scenarios`。安裝的 wheel 已包含九個
-經審查的情境；消費端沒有本機 scenarios 時，可設定 `AGENTSEC_CATALOGUE=builtin`
-使用它們。Wheel 版本本身不證明 Git commit，reusable gate 另要求由安裝器
-驗證的 VCS 身分。Wazuh rule pack 已有靜態契約測試；維運者錄製 fixture 與
-真實 E2E 驗收仍列於 [#86](https://github.com/trionnemesis/AgentSec/issues/86)。
+v0.5.0 原始碼建置的套件可讀取內建情境。最新正式版使用工作區的情境目錄。
+Wazuh 規則已有靜態檢查。維運人員錄製資料及真實環境驗收仍列於
+[#86](https://github.com/trionnemesis/AgentSec/issues/86)。
 
 ## 參與貢獻
 

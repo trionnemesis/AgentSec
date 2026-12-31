@@ -19,16 +19,19 @@ Reusable workflow 新增必要輸入 `agentsec-sha`，只接受已審查的完�
 小寫 commit SHA；caller 的 `uses:` 也要固定到已審查的 workflow SHA。
 既有 caller 升級時必須一併加入此輸入，兩個 SHA 可指向同一個 release commit。
 
-The release wheel includes all nine reviewed scenarios. A direct wheel install
+Wheels built from the v0.5.0 source include all nine reviewed scenarios.
+The published v0.4.4 wheel uses the workspace catalogue. A direct wheel install
 does not carry a resolved VCS commit in PEP 610 metadata, so it cannot satisfy
 `AGENTSEC_EXPECTED_SHA` by its version alone. The gate deliberately performs a
-non-editable VCS install to verify that identity. Ordinary workspace mode remains
-the default; local wheel users may opt into the packaged catalogue with
-`AGENTSEC_CATALOGUE=builtin` without claiming a verified commit.
+non-editable VCS install to verify that identity. Workspace mode remains
+the default. Local users of a v0.5.0 source wheel can select the packaged
+catalogue with `AGENTSEC_CATALOGUE=builtin` without claiming a verified commit.
 
-Release wheel 包含九個情境，但直接安裝 wheel 不能單憑版本滿足 commit 驗證。
-Gate 使用非 editable VCS 安裝取得安裝器記錄的來源；一般使用者仍預設使用
-workspace 模式，也可設定 `AGENTSEC_CATALOGUE=builtin` 讀取套件目錄。
+從 v0.5.0 原始碼建置的 wheel 包含九個情境。已發布的 v0.4.4 wheel 使用工作區的情境目錄。
+直接安裝 wheel 不能單憑版本滿足 commit 驗證。
+Gate 透過非 editable 的 VCS 安裝取得安裝器記錄的來源。一般使用者預設使用
+workspace 模式。使用 v0.5.0 原始碼建置的 wheel 時，也可設定
+`AGENTSEC_CATALOGUE=builtin` 讀取套件目錄。
 
 ## 原則 / Principles
 
